@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { ProfileForm } from "./profile-form"
+import { PushNotificationToggle } from "@/components/notifications/push-notification-toggle"
 
 export default async function ProfilePage() {
   const supabase = await createClient()
@@ -38,6 +39,8 @@ export default async function ProfilePage() {
               <span className="w-2 h-2 rounded-full bg-emerald-500"></span> Akun Aktif
             </span>
           </div>
+
+          <PushNotificationToggle />
         </div>
 
         {/* Right Column - Edit Form */}

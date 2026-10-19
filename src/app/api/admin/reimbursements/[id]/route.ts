@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
+import { sendPushToUser } from "@/lib/push"
 
 export async function PATCH(
   request: Request,
@@ -33,7 +34,7 @@ export async function PATCH(
 
     const p = await params
 
-    const { error } = await supabase
+    const { data: updated, error } = await supabase
       .from("reimbursements")
       .update({
         status,
@@ -41,9 +42,38 @@ export async function PATCH(
         updated_at: new Date().toISOString()
       })
       .eq("id", p.id)
+      .select("user_id, title")
+      .single()
 
     if (error) {
       throw error
+    }
+
+    if (updated?.user_id) {
+      const isApproved = status === "approved"
+      const notifTitle = isApproved ? "Pengajuan Disetujui" : "Pengajuan Ditolak"
+      const notifBody = `Pengajuan "${updated.title}" telah ${isApproved ? "disetujui" : "ditolak"}.${admin_notes ? ` Catatan: ${admin_notes}` : ""}`
+
+      // Insert in-app notification
+      try {
+        await supabase.from("notifications").insert({
+          user_id: updated.user_id,
+          title: notifTitle,
+          message: notifBody,
+          reimbursement_id: p.id,
+          is_read: false,
+        })
+      } catch (e) {
+        console.error("Failed to insert notification:", e)
+      }
+
+      // Send push notification
+      sendPushToUser(updated.user_id, {
+        title: notifTitle,
+        body: notifBody,
+        url: `/history/${p.id}`,
+        tag: `reimbursement-${p.id}`,
+      }).catch(console.error)
     }
 
     return NextResponse.json({ success: true })

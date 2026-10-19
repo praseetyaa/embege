@@ -4,6 +4,7 @@ import { Bell, Check, Trash2 } from "lucide-react"
 import { useState, useEffect } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { cn } from "@/lib/utils"
+import { PushNotificationToggle } from "@/components/notifications/push-notification-toggle"
 
 export function NotificationBell() {
   const [notifications, setNotifications] = useState<any[]>([])
@@ -71,6 +72,10 @@ export function NotificationBell() {
             <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full font-medium">
               {unreadCount} Baru
             </span>
+          </div>
+
+          <div className="p-2 border-b border-slate-100 bg-slate-50/70">
+            <PushNotificationToggle compact />
           </div>
 
           <div className="max-h-[300px] overflow-y-auto">

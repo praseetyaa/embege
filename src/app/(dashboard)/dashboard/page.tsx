@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { formatCurrency } from "@/lib/utils"
 import Link from "next/link"
+import { sendPushToUser } from "@/lib/push"
 import { format } from "date-fns"
 import { id as idLocale } from "date-fns/locale"
 import {
@@ -89,6 +90,13 @@ export default async function DashboardPage() {
         message: `Anda memiliki ${oldTransactionsCount} nota transaksi yang sudah lebih dari 15 hari belum diajukan. Segera buat pengajuan reimbursement!`,
         is_read: false
       })
+
+      sendPushToUser(user.id, {
+        title: "Reminder: Nota Belum Diajukan",
+        body: `Ada ${oldTransactionsCount} nota lebih dari 15 hari belum diajukan. Segera buat pengajuan!`,
+        url: "/transactions",
+        tag: "reminder-nota-old"
+      }).catch(console.error)
     }
   }
 

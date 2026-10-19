@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 import { reimbursementSchema } from "@/lib/validations"
+import { sendPushToAdmins } from "@/lib/push"
 
 export async function GET(request: Request) {
   try {
@@ -138,6 +139,14 @@ export async function POST(request: Request) {
       await supabaseAdmin.from("reimbursements").delete().eq("id", reimbursement.id)
       throw itemsError
     }
+
+    // Send push notification to super admins asynchronously
+    sendPushToAdmins({
+      title: "Pengajuan Catatan Baru",
+      body: `${title} (${period}) diajukan.`,
+      url: `/admin/submissions/${reimbursement.id}`,
+      tag: `reimbursement-${reimbursement.id}`,
+    }).catch((err) => console.error("Error sending push to admins:", err));
 
     return NextResponse.json(reimbursement)
   } catch (error: any) {
