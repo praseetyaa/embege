@@ -80,15 +80,34 @@ export default async function ReimbursementDetail({ params }: { params: Promise<
                         <td className="p-4">{new Date(item.date).toLocaleDateString('id-ID')}</td>
                         <td className="p-4 font-medium text-slate-800">{item.description}</td>
                         <td className="p-4 text-slate-600">{item.vendor}</td>
-                        <td className="p-4 text-right font-medium text-slate-900">{formatCurrency(item.amount)}</td>
+                        <td className="p-4 text-right font-medium text-slate-900">
+                          <div>{formatCurrency(item.amount)}</div>
+                          {Boolean(item.bank_charges && Number(item.bank_charges) > 0) && (
+                            <div className="text-xs text-amber-700 font-normal">
+                              BC: {formatCurrency(Number(item.bank_charges))}
+                            </div>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                   <tfoot>
-                    <tr className="bg-blue-50 border-t border-blue-100">
-                      <td colSpan={3} className="p-4 text-right font-bold text-slate-700">Total Keseluruhan:</td>
-                      <td className="p-4 text-right font-bold text-blue-700 text-lg">{formatCurrency(reimbursement.total_amount)}</td>
-                    </tr>
+                    {(() => {
+                      const totalBC = items.reduce((sum: number, it: any) => sum + (Number(it.bank_charges) || 0), 0)
+                      return (
+                        <tr className="bg-blue-50 border-t border-blue-100">
+                          <td colSpan={3} className="p-4 text-right font-bold text-slate-700">
+                            Total Keseluruhan:
+                            {totalBC > 0 && (
+                              <span className="block text-xs font-normal text-amber-700">
+                                (Termasuk Bank Charges: {formatCurrency(totalBC)})
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-4 text-right font-bold text-blue-700 text-lg">{formatCurrency(reimbursement.total_amount)}</td>
+                        </tr>
+                      )
+                    })()}
                   </tfoot>
                 </table>
               </div>

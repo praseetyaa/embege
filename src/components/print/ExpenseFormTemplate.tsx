@@ -11,7 +11,7 @@ const CATEGORY_MAP: Record<string, string> = {
   "property management": "物业管理费", "office supplies": "办公用品", "service maintenance": "维修费",
   "tools & spare part": "工具配件", "drinking water": "纯净水", "legal&professional fee": "法律咨询费",
   "personnel recruitment": "人事招聘", "document expense": "证件办理费", "telephone&fax": "电话传真",
-  "internet": "网络", "supplies": "低值易耗品", "Tax Reklame": "广告税",
+  "internet": "网络", "supplies": "低值易耗品", "Bank Charges": "银行费用",
   "vehicle": "车辆", "computer": "电脑", "printer": "打印机", "projector": "投影仪",
   "office furniture": "办公家具", "office appliances": "办公家电", "exhibitions": "展会/展位",
   "space branding rent": "广告位租赁", "operating rental": "经营租金",
@@ -39,7 +39,7 @@ const CATEGORY_DISPLAY: Record<string, string> = {
   "drinking water": "DRINKING WATER", "legal&professional fee": "LEGAL & PROFESSIONAL FEE",
   "personnel recruitment": "PERSONNEL RECRUITMENT", "document expense": "DOCUMENT EXPENSE",
   "telephone&fax": "TELEPHONE & FAX", "internet": "INTERNET", "supplies": "SUPPLIES",
-  "Tax Reklame": "TAX REKLAME", "vehicle": "VEHICLE", "computer": "COMPUTER",
+  "Bank Charges": "BANK CHARGES", "vehicle": "VEHICLE", "computer": "COMPUTER",
   "printer": "PRINTER", "projector": "PROJECTOR", "office furniture": "OFFICE FURNITURE",
   "office appliances": "OFFICE APPLIANCES", "exhibitions": "EXHIBITIONS",
   "space branding rent": "SPACE BRANDING RENT", "operating rental": "OPERATING RENTAL",
@@ -88,8 +88,16 @@ export function ExpenseFormTemplate({ reimbursement }: PrintTemplateProps) {
   items.forEach((item: any) => {
     let cat = item.category || item.categories?.name || ""
     cat = DB_TO_TEMPLATE[cat] || cat
+    const bankCharge = Number(item.bank_charges || 0)
+    const netAmount = Math.max(0, Number(item.amount || 0) - bankCharge)
+
     if (!amountsByCategory[cat]) amountsByCategory[cat] = 0
-    amountsByCategory[cat] += Number(item.amount)
+    amountsByCategory[cat] += netAmount
+
+    if (bankCharge > 0) {
+      if (!amountsByCategory["Bank Charges"]) amountsByCategory["Bank Charges"] = 0
+      amountsByCategory["Bank Charges"] += bankCharge
+    }
   })
 
   const mainCategory = items[0]?.category || items[0]?.categories?.name || ""
@@ -181,8 +189,9 @@ export function ExpenseFormTemplate({ reimbursement }: PrintTemplateProps) {
                 <div style={{ fontSize: '11px', fontWeight: 'bold' }}>EXPENSES REIMBURSEMENT- JATENG BARAT SELATAN</div>
               </th>
               <th style={{ border: borderThin, padding: '4px', textAlign: 'left', verticalAlign: 'middle', color: P, fontSize: '9px' }}>
-                <div>部门编码</div><div>DP   NO. 623</div>
+                <div>部门编码</div><div>DP   NO. 630</div>
               </th>
+
               <th style={{ border: borderThin, padding: '4px', textAlign: 'left', verticalAlign: 'middle', color: P, fontSize: '9px' }}>
                 <div>凭证编号</div><div>KODE U8 .</div>
               </th>
@@ -393,12 +402,12 @@ export function ExpenseFormTemplate({ reimbursement }: PrintTemplateProps) {
             {/* Row 17 */}
             <tr style={{ height: '25px' }}>
               {emptyCell(1)}
-              {catCell("Tax Reklame")}
+              {catCell("Bank Charges")}
               {catCell("mobil insurance")}
               {emptyCell(1)}
               {emptyCell(1)}
               {catCell("meeting-meals")}
-              {amtCell(["Tax Reklame", "mobil insurance", "meeting-meals"])}
+              {amtCell(["Bank Charges", "mobil insurance", "meeting-meals"])}
             </tr>
             {/* Row 18 - Cost Reasons (B18:E20 merged) */}
             <tr style={{ height: '24px' }}>

@@ -15,10 +15,13 @@ export const reimbursementItemSchema = z.object({
   category_id: z.string().nullable().optional(),
   vendor: z.string().nullable().optional(),
   amount: z.coerce.number().positive("Nominal harus positif"),
+  bank_charges: z.coerce.number().optional().default(0),
+  receipt_url: z.string().nullable().optional(),
+  evidence_urls: z.array(z.string()).optional(),
 });
 
 export const reimbursementSchema = z.object({
-  title: z.string().min(3, "Judul minimal 3 karakter"),
+  title: z.string().min(1, "Judul pengajuan harus diisi"),
   period: z.string().min(1, "Periode harus dipilih"),
   notes: z.string().optional(),
   total_amount: z.coerce.number(),

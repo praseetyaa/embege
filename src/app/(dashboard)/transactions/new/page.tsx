@@ -18,6 +18,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 import { EXPENSE_CATEGORIES } from "@/lib/constants"
+import { CategorySelect } from "@/components/ui/category-select"
 import imageCompression from "browser-image-compression"
 
 export default function NewTransactionPage() {
@@ -77,6 +78,7 @@ export default function NewTransactionPage() {
                 category: item.category || "Lain-lain",
                 vendor: item.vendor || "",
                 amount: item.amount || 0,
+                bank_charges: Number(item.bank_charges) || 0,
                 receipt_url: data.receipt_url || "",
               })
             })
@@ -254,12 +256,14 @@ export default function NewTransactionPage() {
         category: "Lain-lain",
         vendor: "",
         amount: 0,
+        bank_charges: 0,
         receipt_url: ""
       }
     ])
   }
 
   const totalAmount = items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
+  const totalBankCharges = items.reduce((sum, item) => sum + (Number(item.bank_charges) || 0), 0)
 
   const handleSubmit = async () => {
     if (items.length === 0) {
@@ -413,6 +417,7 @@ export default function NewTransactionPage() {
                       <th className="p-4 font-semibold text-sm text-slate-600">Kategori</th>
                       <th className="p-4 font-semibold text-sm text-slate-600">Toko/Vendor</th>
                       <th className="p-4 font-semibold text-sm text-slate-600">Jumlah (Rp)</th>
+                      <th className="p-4 font-semibold text-sm text-slate-600">Bank Charges (Rp)</th>
                       <th className="p-4 font-semibold text-sm text-slate-600 w-16"></th>
                     </tr>
                   </thead>
@@ -436,18 +441,14 @@ export default function NewTransactionPage() {
                             placeholder="Makan siang..."
                           />
                         </td>
-                        <td className="p-3">
-                          <select 
-                            value={item.category} 
-                            onChange={(e) => updateItem(item.id, 'category', e.target.value)}
-                            className="w-full p-2 border border-slate-200 rounded text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none bg-white"
-                          >
-                            <option value="Lain-lain" disabled>Pilih Kategori</option>
-                            {EXPENSE_CATEGORIES.map(cat => (
-                              <option key={cat} value={cat}>{cat}</option>
-                            ))}
-                          </select>
+                        <td className="p-3 min-w-[190px]">
+                          <CategorySelect
+                            value={item.category}
+                            onChange={(val) => updateItem(item.id, 'category', val)}
+                            categories={EXPENSE_CATEGORIES}
+                          />
                         </td>
+
                         <td className="p-3">
                           <input 
                             type="text" 
@@ -463,6 +464,16 @@ export default function NewTransactionPage() {
                             value={item.amount ? Number(item.amount).toLocaleString('id-ID') : ''} 
                             onChange={(e) => updateItem(item.id, 'amount', Number(e.target.value.replace(/\D/g, '')))}
                             className="w-full p-2 border border-slate-200 rounded text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-right font-medium"
+                            placeholder="0"
+                          />
+                        </td>
+                        <td className="p-3">
+                          <input 
+                            type="text" 
+                            value={item.bank_charges ? Number(item.bank_charges).toLocaleString('id-ID') : ''} 
+                            onChange={(e) => updateItem(item.id, 'bank_charges', Number(e.target.value.replace(/\D/g, '')))}
+                            className="w-full p-2 border border-slate-200 rounded text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-right font-medium text-amber-700"
+                            placeholder="0"
                           />
                         </td>
                         <td className="p-3 text-center">
@@ -480,6 +491,11 @@ export default function NewTransactionPage() {
                     <tr className="bg-blue-50 border-t-2 border-blue-100">
                       <td colSpan={4} className="p-4 text-right font-bold text-slate-700">Total Nota:</td>
                       <td className="p-4 text-right font-bold text-blue-700 text-lg">{formatCurrency(totalAmount)}</td>
+                      <td className="p-4 text-right font-semibold text-amber-700 text-sm">
+                        {totalBankCharges > 0 ? (
+                          <span title="Total Bank Charges">BC: {formatCurrency(totalBankCharges)}</span>
+                        ) : '-'}
+                      </td>
                       <td></td>
                     </tr>
                   </tfoot>

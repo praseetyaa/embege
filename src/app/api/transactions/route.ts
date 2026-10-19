@@ -81,15 +81,27 @@ export async function POST(request: Request) {
         category_id: catId || null,
         vendor: item.vendor,
         amount: Number(item.amount),
+        bank_charges: Number(item.bank_charges) || 0,
         receipt_url: item.receipt_url || null,
         evidence_urls: item.evidence_urls || []
       }
     })
 
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from("reimbursement_items")
       .insert(itemsToInsert)
       .select()
+
+    if (error && error.message?.includes("bank_charges")) {
+      console.warn("Column bank_charges missing in reimbursement_items. Retrying insert without bank_charges.")
+      const itemsWithoutBC = itemsToInsert.map(({ bank_charges, ...rest }: any) => rest)
+      const retry = await supabase
+        .from("reimbursement_items")
+        .insert(itemsWithoutBC)
+        .select()
+      data = retry.data
+      error = retry.error
+    }
 
     if (error) {
       throw error
@@ -104,3 +116,54 @@ export async function POST(request: Request) {
     )
   }
 }
+
+export async function DELETE(request: Request) {
+  try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    const { searchParams } = new URL(request.url)
+    const id = searchParams.get("id")
+
+    let idsToDelete: string[] = []
+    if (id) {
+      idsToDelete = [id]
+    } else {
+      const body = await request.json().catch(() => ({}))
+      if (body.ids && Array.isArray(body.ids)) {
+        idsToDelete = body.ids
+      }
+    }
+
+    if (idsToDelete.length === 0) {
+      return NextResponse.json({ error: "ID transaksi tidak ditemukan" }, { status: 400 })
+    }
+
+    // Only allow deleting items owned by this user and not yet assigned to an active reimbursement
+    const { error } = await supabase
+      .from("reimbursement_items")
+      .delete()
+      .in("id", idsToDelete)
+      .eq("user_id", user.id)
+      .is("reimbursement_id", null)
+
+    if (error) {
+      throw error
+    }
+
+    return NextResponse.json({ success: true, count: idsToDelete.length })
+  } catch (error: unknown) {
+    const err = error as Error
+    console.error("DELETE Transactions Error:", err)
+    return NextResponse.json(
+      { error: err.message || "Internal server error" },
+      { status: 500 }
+    )
+  }
+}
+
+

@@ -14,7 +14,7 @@ export const EXPENSE_CATEGORIES = [
   "telephone&fax",
   "internet",
   "supplies",
-  "Tax Reklame",
+  "Bank Charges",
   // FIXED ASSETS & PREPAID EXPENSES
   "vehicle",
   "computer",

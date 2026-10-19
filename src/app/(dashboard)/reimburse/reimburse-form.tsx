@@ -6,12 +6,18 @@ import { formatCurrency } from "@/lib/utils"
 import { Save, Loader2, ArrowLeft } from "lucide-react"
 import { toast } from "sonner"
 import { EXPENSE_CATEGORIES } from "@/lib/constants"
+import { CategorySelect } from "@/components/ui/category-select"
 import Link from "next/link"
 
 export function ReimburseForm({ initialItems }: { initialItems: any[] }) {
   const [items, setItems] = useState<any[]>(initialItems)
   const [title, setTitle] = useState("")
-  const [period, setPeriod] = useState("")
+  const [period, setPeriod] = useState(() => {
+    const now = new Date()
+    const y = now.getFullYear()
+    const m = String(now.getMonth() + 1).padStart(2, "0")
+    return `${y}-${m}`
+  })
   const [notes, setNotes] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const router = useRouter()
@@ -21,10 +27,19 @@ export function ReimburseForm({ initialItems }: { initialItems: any[] }) {
   }
 
   const totalAmount = items.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
+  const totalBankCharges = items.reduce((sum, item) => sum + (Number(item.bank_charges) || 0), 0)
 
   const handleSubmit = async () => {
-    if (!period || !title) {
-      toast.warning("Mohon lengkapi judul pengajuan dan periode")
+    if (!title.trim()) {
+      toast.warning("Mohon isi judul pengajuan")
+      return
+    }
+    if (!period) {
+      toast.warning("Mohon pilih periode (bulan dan tahun)")
+      return
+    }
+    if (items.length === 0) {
+      toast.warning("Mohon pilih minimal 1 nota")
       return
     }
 
@@ -80,6 +95,7 @@ export function ReimburseForm({ initialItems }: { initialItems: any[] }) {
                 <th className="p-4 font-semibold text-sm text-slate-600">Kategori</th>
                 <th className="p-4 font-semibold text-sm text-slate-600">Toko/Vendor</th>
                 <th className="p-4 font-semibold text-sm text-slate-600 text-right">Jumlah (Rp)</th>
+                <th className="p-4 font-semibold text-sm text-slate-600 text-right">Bank Charges (Rp)</th>
               </tr>
             </thead>
             <tbody>
@@ -101,18 +117,14 @@ export function ReimburseForm({ initialItems }: { initialItems: any[] }) {
                       className="w-full p-2 border border-slate-200 rounded text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
                     />
                   </td>
-                  <td className="p-3">
-                    <select 
-                      value={item.category || "Lain-lain"} 
-                      onChange={(e) => updateItem(item.id, 'category', e.target.value)}
-                      className="w-full p-2 border border-slate-200 rounded text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none bg-white"
-                    >
-                      <option value="Lain-lain" disabled>Pilih Kategori</option>
-                      {EXPENSE_CATEGORIES.map(cat => (
-                        <option key={cat} value={cat}>{cat}</option>
-                      ))}
-                    </select>
+                  <td className="p-3 min-w-[190px]">
+                    <CategorySelect
+                      value={item.category || "Lain-lain"}
+                      onChange={(val) => updateItem(item.id, 'category', val)}
+                      categories={EXPENSE_CATEGORIES}
+                    />
                   </td>
+
                   <td className="p-3">
                     <input 
                       type="text" 
@@ -127,6 +139,16 @@ export function ReimburseForm({ initialItems }: { initialItems: any[] }) {
                       value={item.amount ? Number(item.amount).toLocaleString('id-ID') : ''} 
                       onChange={(e) => updateItem(item.id, 'amount', Number(e.target.value.replace(/\D/g, '')))}
                       className="w-full p-2 border border-slate-200 rounded text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-right font-medium"
+                      placeholder="0"
+                    />
+                  </td>
+                  <td className="p-3">
+                    <input 
+                      type="text" 
+                      value={item.bank_charges ? Number(item.bank_charges).toLocaleString('id-ID') : ''} 
+                      onChange={(e) => updateItem(item.id, 'bank_charges', Number(e.target.value.replace(/\D/g, '')))}
+                      className="w-full p-2 border border-slate-200 rounded text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none text-right font-medium text-amber-700"
+                      placeholder="0"
                     />
                   </td>
                 </tr>
@@ -136,6 +158,11 @@ export function ReimburseForm({ initialItems }: { initialItems: any[] }) {
               <tr className="bg-blue-50 border-t-2 border-blue-100">
                 <td colSpan={4} className="p-4 text-right font-bold text-slate-700">Total Pengajuan:</td>
                 <td className="p-4 text-right font-bold text-blue-700 text-lg">{formatCurrency(totalAmount)}</td>
+                <td className="p-4 text-right font-semibold text-amber-700 text-sm">
+                  {totalBankCharges > 0 ? (
+                    <span title="Total Bank Charges">BC: {formatCurrency(totalBankCharges)}</span>
+                  ) : '-'}
+                </td>
               </tr>
             </tfoot>
           </table>
@@ -186,9 +213,10 @@ export function ReimburseForm({ initialItems }: { initialItems: any[] }) {
             <ArrowLeft className="w-4 h-4 mr-2" /> Batal
           </Link>
           <button 
+            type="button"
             onClick={handleSubmit} 
-            className="btn-primary flex items-center bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700"
-            disabled={isSubmitting || !title || !period}
+            className="btn-primary flex items-center bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled={isSubmitting}
           >
             {isSubmitting ? (
               <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Mengirim...</>

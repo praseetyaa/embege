@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
-import { createClient } from "@/lib/supabase/server"
+import { revalidatePath } from "next/cache"
+import { createClient, createAdminClient } from "@/lib/supabase/server"
 
 export async function GET(
   request: Request,
@@ -30,10 +31,11 @@ export async function GET(
     }
 
     return NextResponse.json(data)
-  } catch (error: any) {
-    console.error("GET Reimbursement Detail Error:", error)
+  } catch (error: unknown) {
+    const err = error as Error
+    console.error("GET Reimbursement Detail Error:", err)
     return NextResponse.json(
-      { error: error.message || "Internal server error" },
+      { error: err.message || "Internal server error" },
       { status: 500 }
     )
   }
@@ -71,16 +73,18 @@ export async function PATCH(
       return NextResponse.json({ error: "Can only update pending reimbursements" }, { status: 400 })
     }
 
-    const body = await request.json()
+    await request.json().catch(() => ({}))
     // Update logic would go here. For simplicity in Phase 3, we might recreate items.
     
     return NextResponse.json({ message: "Not implemented yet" })
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const err = error as Error
     return NextResponse.json(
-      { error: error.message || "Internal server error" },
+      { error: err.message || "Internal server error" },
       { status: 500 }
     )
   }
+
 }
 
 export async function DELETE(
@@ -96,22 +100,72 @@ export async function DELETE(
     }
 
     const p = await params
-    const { error } = await supabase
+    const { searchParams } = new URL(request.url)
+    const deleteItems = searchParams.get("delete_items") === "true"
+
+    // Verify ownership
+    const { data: reimbursement, error: fetchError } = await supabase
+      .from("reimbursements")
+      .select("id, user_id")
+      .eq("id", p.id)
+      .eq("user_id", user.id)
+      .single()
+
+    if (fetchError || !reimbursement) {
+      return NextResponse.json({ error: "Pengajuan tidak ditemukan" }, { status: 404 })
+    }
+
+    const adminClient = createAdminClient()
+
+    if (deleteItems) {
+      // Delete all related items
+      const { error: itemsError } = await adminClient
+        .from("reimbursement_items")
+        .delete()
+        .eq("reimbursement_id", p.id)
+        .eq("user_id", user.id)
+
+      if (itemsError) throw itemsError
+    } else {
+      // Unlink items so they return to "Belum Diajukan" in Riwayat Transaksi
+      const { error: unlinkError } = await adminClient
+        .from("reimbursement_items")
+        .update({ reimbursement_id: null })
+        .eq("reimbursement_id", p.id)
+        .eq("user_id", user.id)
+
+      if (unlinkError) throw unlinkError
+    }
+
+    // Delete the reimbursement record
+    const { data: deletedRows, error: deleteError } = await adminClient
       .from("reimbursements")
       .delete()
       .eq("id", p.id)
       .eq("user_id", user.id)
-      .eq("status", "pending") // Only allow deleting pending
+      .select()
 
-    if (error) {
-      throw error
+    if (deleteError) {
+      throw deleteError
     }
 
+    if (!deletedRows || deletedRows.length === 0) {
+      throw new Error("Gagal menghapus pengajuan dari database")
+    }
+
+    revalidatePath("/history")
+    revalidatePath("/transactions")
+    revalidatePath("/dashboard")
+
     return NextResponse.json({ success: true })
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const err = error as Error
+    console.error("DELETE Reimbursement Error:", err)
     return NextResponse.json(
-      { error: error.message || "Internal server error" },
+      { error: err.message || "Internal server error" },
       { status: 500 }
     )
   }
 }
+
+

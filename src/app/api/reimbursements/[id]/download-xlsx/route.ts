@@ -34,7 +34,7 @@ const CATEGORY_TO_G_ROW: Record<string, number> = {
   "telephone&fax": 14, "taxi": 14, "BNS entertain-hotel expense": 14,
   "internet": 15, "vehicle rent": 15, "Bonus": 15, "BNS entertain-gift": 15,
   "supplies": 16, "asset insurance": 16, "Miscelaneous Expenses": 16, "BNS entertain-Transportation": 16,
-  "Tax Reklame": 17, "mobil insurance": 17, "meeting-meals": 17,
+  "Bank Charges": 17, "mobil insurance": 17, "meeting-meals": 17,
   "meeting-accommodation": 18, "meeting-rental": 19, "meeting-gift": 20,
 }
 
@@ -43,7 +43,7 @@ const CATEGORY_TO_CELL: Record<string, string> = {
   "office rent": "B3", "warehouse rent": "B4", "electricity&water": "B5", "property management": "B6",
   "office supplies": "B7", "service maintenance": "B8", "tools & spare part": "B9", "drinking water": "B10",
   "legal&professional fee": "B11", "personnel recruitment": "B12", "document expense": "B13",
-  "telephone&fax": "B14", "internet": "B15", "supplies": "B16", "Tax Reklame": "B17",
+  "telephone&fax": "B14", "internet": "B15", "supplies": "B16", "Bank Charges": "B17",
   "vehicle": "C3", "computer": "C4", "printer": "C5", "projector": "C6", "office furniture": "C7",
   "office appliances": "C8", "vehicle rent": "C15", "asset insurance": "C16", "mobil insurance": "C17",
   "car rental": "D3", "delivery": "D4", "express": "D5", "gasoline": "D6", "parking": "D7",
@@ -129,12 +129,26 @@ export async function GET(
     const amountByGRow: Record<number, number> = {}
     const activeCategories = new Set<string>()
 
+    let totalBankCharges = 0
+
     for (const item of items) {
       let catName: string = item.categories?.name || item.category || ""
       catName = DB_TO_TEMPLATE[catName] || catName
-      activeCategories.add(catName)
+      const bankCharge = Number(item.bank_charges || 0)
+      const netAmount = Math.max(0, Number(item.amount || 0) - bankCharge)
+      totalBankCharges += bankCharge
+
+      if (netAmount > 0) {
+        activeCategories.add(catName)
+      }
       const gRow = CATEGORY_TO_G_ROW[catName]
-      if (gRow) amountByGRow[gRow] = (amountByGRow[gRow] || 0) + Number(item.amount || 0)
+      if (gRow) amountByGRow[gRow] = (amountByGRow[gRow] || 0) + netAmount
+    }
+
+    if (totalBankCharges > 0) {
+      activeCategories.add("Bank Charges")
+      const bcRow = CATEGORY_TO_G_ROW["Bank Charges"] || 17
+      amountByGRow[bcRow] = (amountByGRow[bcRow] || 0) + totalBankCharges
     }
 
     for (const [rowStr, amount] of Object.entries(amountByGRow)) {

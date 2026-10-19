@@ -106,7 +106,9 @@ export async function POST(request: Request) {
         category_id: catId || null, // fallback
         vendor: item.vendor,
         amount: item.amount,
-        receipt_url: item.receipt_url || null
+        bank_charges: Number(item.bank_charges) || 0,
+        receipt_url: item.receipt_url || null,
+        evidence_urls: item.evidence_urls || []
       }
     })
 
@@ -118,9 +120,18 @@ export async function POST(request: Request) {
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
 
-    const { error: itemsError } = await supabaseAdmin
+    let { error: itemsError } = await supabaseAdmin
       .from("reimbursement_items")
       .upsert(itemsToUpdate)
+
+    if (itemsError && itemsError.message?.includes("bank_charges")) {
+      console.warn("Column bank_charges missing in reimbursement_items. Retrying upsert without bank_charges.")
+      const itemsWithoutBC = itemsToUpdate.map(({ bank_charges, ...rest }: any) => rest)
+      const retry = await supabaseAdmin
+        .from("reimbursement_items")
+        .upsert(itemsWithoutBC)
+      itemsError = retry.error
+    }
 
     if (itemsError) {
       // Rollback if items fail
